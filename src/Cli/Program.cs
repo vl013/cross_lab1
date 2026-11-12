@@ -1,49 +1,47 @@
-﻿using Core.Domain;
-using Core.Dto;
-using Core.Import;
+﻿using Core.Storage;
+using Core.Services;
+using Core.Abstractions;
+// За потреби додайте using Core.Domain; якщо компілятор попросить
 
-Console.WriteLine("----- Сценарій 1: Успіх -----");
-Game game = Game.Create("G-100", "RPG", "The Witcher 3", 2015, "CD Projekt Red");
-Console.WriteLine(game);
+Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-game.AddReview(10);
-game.AddReview(8);
-Console.WriteLine(game);
+// --- COMPOSITION ROOT (Єдине місце, де створюються конкретні об'єкти) 
 
-game.Archive();
-Console.WriteLine(game);
+bool useFile = args.Contains("--file"); // Перевіряємо, чи передали прапорець --file
+string dataPath = Path.Combine(AppContext.BaseDirectory, "data", "games.json"); // Шлях до файлу[cite: 5]
+// Ручне впровадження залежностей (Manual DI): вибираємо реалізацію
+IGameStore store = useFile 
+    ? new FileGameStore(dataPath) 
+    : new InMemoryGameStore();
 
-Console.WriteLine("\n----- Сценарій 2: Порушення інваріантів -----");
-TryDo("Створення з порожньою назвою", () => Game.Create("G-101", "Action", "", 2020, "Dev"));
-TryDo("Оцінка поза межами (11)", () => game.AddReview(11));
-TryDo("Відгук для архівної гри", () => game.AddReview(9));
-TryDo("Повторна архівація", () => game.Archive());
+// Передаємо інтерфейс у сервіс
+var service = new GameService(store);
 
-Console.WriteLine("\n----- Додаткове завдання 1: Парсинг + Доменні правила -----");
-// Імітуємо результати 3-ї лаби (файловий парсинг)
-var dtoList = new List<GameDto> 
-{ 
-    new GameDto("G-001", "Sandbox", "Minecraft", 2009, "Mojang"),
-    new GameDto("G-002", "Shooter", "Doom", 1993, "id Software"),
-    new GameDto("G-ERR", "", "Bad Game", 2020, null) // Порожній жанр
-};
-var importResult = new ImportResult<GameDto>(dtoList, new List<string> { "рядок 5: якась помилка парсингу файлу" });
+Console.WriteLine($"=== Сховище: {store.GetType().Name} ===\n");
 
-var (validGames, domainErrors) = GameDomainImporter.MapToDomain(importResult);
-Console.WriteLine($"Успішно створено сутностей: {validGames.Count}");
-foreach (var e in domainErrors)
-    Console.WriteLine($" ! {e}");
-
-// Метод-помічник для відловлювання винятків
-static void TryDo(string title, Action action)
+// --- СЦЕНАРІЙ РОБОТИ СЕРВІСУ ---
+try
 {
-    try
+    // Генеруємо випадковий ID, щоб при запусках з файлом не було дублікатів
+    string newId = "G-" + Random.Shared.Next(1000, 9999);
+    
+    Console.WriteLine("1. Додаємо нову гру...");
+    var newGame = service.Add(newId, "RPG", "Cyberpunk 2077", 2020, "CD Projekt Red");
+    
+    Console.WriteLine($"2. Архівуємо гру {newId}...");
+    service.ArchiveGame(newGame.Id);
+
+    Console.WriteLine("\n3. Всі ігри у сховищі:");
+    foreach (var game in service.All())
     {
-        action();
-        Console.WriteLine($" {title}: виняток НЕ спрацював - інваріант відсутній!");
+        Console.WriteLine($" - {game.Id} | {game.Title} | Статус: {game.Status}");
     }
-    catch (Exception ex)
-    {
-        Console.WriteLine($" {title}: {ex.GetType().Name} - {ex.Message}");
-    }
+
+    Console.WriteLine("\n4. Сценарій відмови: спроба архівувати неіснуючу гру...");
+    service.ArchiveGame("INVALID-ID"); // Це викличе виняток
+}
+catch (Exception ex)
+{
+    // Перехоплюємо виняток у Cli і друкуємо зрозумілий текст
+    Console.WriteLine($"[ПОМИЛКА]: {ex.Message}");
 }

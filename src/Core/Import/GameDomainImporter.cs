@@ -9,7 +9,7 @@ public static class GameDomainImporter
     public static (IReadOnlyList<Game> Games, IReadOnlyList<string> Errors) MapToDomain(ImportResult<GameDto> importResult)
     {
         var games = new List<Game>();
-        var errors = new List<string>(importResult.Errors); // Копіюємо помилки парсингу
+        var errors = new List<string>(importResult.Errors); // Копіюємо помилки парсингу з ImportResult
 
         foreach (var dto in importResult.Items)
         {

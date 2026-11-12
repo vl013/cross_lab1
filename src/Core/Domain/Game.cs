@@ -47,7 +47,7 @@ public sealed class Game
         return new Game(id.Trim(), genre.Trim(), title.Trim(), year, developer?.Trim());
     }
 
-    // Метод зміни стану: додавання відгуку
+    // Метод зміни стану: додавання відгуку 
     public void AddReview(int score)
     {
         if (Status == GameStatus.Archived)
@@ -73,7 +73,7 @@ public sealed class Game
         };
     }
 
-    // Мапінг DTO для зв'язку з 3-м тижнем
+    // Мапінг DTO для зв'язку з 3-м тижнем. Методи перетворюють захищену сутність. Сховища для збереження ігор
     public GameDto ToDto() => new(Id, Genre, Title, Year, Developer);
     
     public static Game FromDto(GameDto dto) => 
