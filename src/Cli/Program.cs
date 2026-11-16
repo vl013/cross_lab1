@@ -1,33 +1,23 @@
-﻿using Core.Storage;
-using Core.Services;
+﻿using System.Text;
 using Core.Abstractions;
-// За потреби додайте using Core.Domain; якщо компілятор попросить
+using Core.Domain;
+using Core.Services;
+using Core.Storage;
 
-Console.OutputEncoding = System.Text.Encoding.UTF8;
+Console.OutputEncoding = Encoding.UTF8;
 
-// --- COMPOSITION ROOT (Єдине місце, де створюються конкретні об'єкти) 
-
-bool useFile = args.Contains("--file"); // Перевіряємо, чи передали прапорець --file
-string dataPath = Path.Combine(AppContext.BaseDirectory, "data", "games.json"); // Шлях до файлу[cite: 5]
-// Ручне впровадження залежностей (Manual DI): вибираємо реалізацію
-IGameStore store = useFile 
-    ? new FileGameStore(dataPath) 
-    : new InMemoryGameStore();
-
-// Передаємо інтерфейс у сервіс
+IGameStore store = StoreFactory.Create(args);
 var service = new GameService(store);
 
 Console.WriteLine($"=== Сховище: {store.GetType().Name} ===\n");
 
-// --- СЦЕНАРІЙ РОБОТИ СЕРВІСУ ---
 try
 {
-    // Генеруємо випадковий ID, щоб при запусках з файлом не було дублікатів
     string newId = "G-" + Random.Shared.Next(1000, 9999);
-    
+
     Console.WriteLine("1. Додаємо нову гру...");
     var newGame = service.Add(newId, "RPG", "Cyberpunk 2077", 2020, "CD Projekt Red");
-    
+
     Console.WriteLine($"2. Архівуємо гру {newId}...");
     service.ArchiveGame(newGame.Id);
 
@@ -37,11 +27,14 @@ try
         Console.WriteLine($" - {game.Id} | {game.Title} | Статус: {game.Status}");
     }
 
-    Console.WriteLine("\n4. Сценарій відмови: спроба архівувати неіснуючу гру...");
-    service.ArchiveGame("INVALID-ID"); // Це викличе виняток
+    Console.WriteLine("\n4. Пошук через Func<Game, bool> (лише архівні ігри):");
+    var archivedGames = service.Search(g => g.Status == GameStatus.Archived);
+    Console.WriteLine($" Знайдено архівних ігор: {archivedGames.Count}");
+
+    Console.WriteLine("\n5. Сценарій відмови: спроба архівувати неіснуючу гру...");
+    service.ArchiveGame("INVALID-ID");
 }
 catch (Exception ex)
 {
-    // Перехоплюємо виняток у Cli і друкуємо зрозумілий текст
     Console.WriteLine($"[ПОМИЛКА]: {ex.Message}");
 }
