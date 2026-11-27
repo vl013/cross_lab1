@@ -11,9 +11,9 @@ public static class StoreFactory
         string dataPath = Path.Combine(AppContext.BaseDirectory, "data", "games.json");
 
         IGameStore store = useFile
-            ? new FileGameStore(dataPath)
+            ? new FileGameStore(dataPath) // Файлове сховище. Якщо ні. Сховище в памяті
             : new InMemoryGameStore();
 
-        return useCache ? new CachingGameStore(store) : store;
+        return useCache ? new CachingGameStore(store) : store; // Конкретна реалізація файла --file створ файлове сховище 
     }
 }

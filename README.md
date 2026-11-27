@@ -26,3 +26,9 @@ dotnet run --project src/Cli
 |---|---|---|
 | win-x64 self-contained | ~76 МБ | ні |
 | win-x64 framework-dependent | ~198 KB | так (.NET 10) |
+
+## Доменні події та делегати (Лабораторна робота 6)
+- **Подія та аргументи (`Core/Events`):** `GameChangeKind` (`Added`, `Reviewed`, `Archived`, `Removed`) та `GameChangedEventArgs` (`Id`, `Title`, `Kind`, `Details`, `At`).
+- **Видавець (`GameService`):** оголошує `event EventHandler<GameChangedEventArgs>? Changed` та викликає `Changed?.Invoke(...)` виключно після успішної зміни стану сутності. Додано пошук за предикатом `FindAll(Func<Game, bool> predicate)`.
+- **Підписники (`Cli/Program.cs`):** локальний метод `OnGameChanged` (пише у консоль та `logs/app.log`, демонструє `+=` і `-=`) та лямбда-вираз із замиканням для підрахунку подій.
+- **Додатково:** інтерфейс `INotificationSink` (`ConsoleSink` / `FileSink`) через конструктор `GameService` та метод `GameDomainImporter.ImportValidGames` із колбеком `Action<string>` для пропущених рядків.

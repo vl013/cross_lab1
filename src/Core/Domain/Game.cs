@@ -46,6 +46,7 @@ public sealed class Game
 
         return new Game(id.Trim(), genre.Trim(), title.Trim(), year, developer?.Trim());
     }
+    
 
     // Метод зміни стану: додавання відгуку 
     public void AddReview(int score)

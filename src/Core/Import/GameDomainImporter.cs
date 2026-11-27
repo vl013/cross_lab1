@@ -26,4 +26,26 @@ public static class GameDomainImporter
 
         return (games.AsReadOnly(), errors.AsReadOnly());
     }
+
+    // Метод із делегатом Action<string> для сповіщення зовнішнього коду про пропущені рядки
+    public static List<Game> ImportValidGames(IEnumerable<GameDto> dtos, Action<string>? onSkipped = null)
+    {
+        var validGames = new List<Game>();
+        int lineNumber = 0;
+
+        foreach (var dto in dtos)
+        {
+            lineNumber++;
+            try
+            {
+                validGames.Add(Game.FromDto(dto));
+            }
+            catch (Exception ex)
+            {
+                onSkipped?.Invoke($"Рядок #{lineNumber} ({dto.Id} - {dto.Title}): {ex.Message}");
+            }
+        }
+
+        return validGames;
+    }
 }

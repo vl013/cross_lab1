@@ -54,7 +54,7 @@ public sealed class FileGameStore(string path) : IGameStore
     public Game? GetById(string id)
     {
         EnsureLoaded();
-        return _cache.GetValueOrDefault(id);
+        return _cache.GetValueOrDefault(id); // here
     }
 
     public void Add(Game item)
