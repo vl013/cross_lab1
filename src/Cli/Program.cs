@@ -1,83 +1,107 @@
 ﻿using System.Text;
-using Cli.Notifications;
+using Core;
 using Core.Abstractions;
 using Core.Domain;
-using Core.Dto;
-using Core.Events;
-using Core.Import;
+using Core.Reports;
 using Core.Services;
 using Core.Storage;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-var logPath = Path.Combine(AppContext.BaseDirectory, "logs", "app.log");
-Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-
-// 1. Ручний DI: передаємо сховище та INotificationSink (ConsoleSink або FileSink)
 IGameStore store = StoreFactory.Create(args);
-INotificationSink sink = args.Contains("--file-sink")
-    ? new FileSink(logPath)
-    : new ConsoleSink();
+var service = new GameService(store);
 
-var service = new GameService(store, sink);
-
-// 2. Підписка на подію (локальний метод + лямбда із замиканням)
-void OnGameChanged(object? sender, GameChangedEventArgs e)
+// Наповнюємо сховище початковими даними, якщо воно порожнє
+if (service.All().Count == 0)
 {
-    var line = $"{e.At:HH:mm:ss} {e.Kind,-8} {e.Id} ({e.Title}) -> {e.Details}";
-    Console.WriteLine($"[ПОДІЯ] {line}");
-    File.AppendAllText(logPath, line + Environment.NewLine);
+    foreach (var game in SampleData.CreateGames())
+    {
+        store.Add(game);
+    }
 }
 
-int changes = 0;
-service.Changed += OnGameChanged;
-service.Changed += (_, _) => changes++;
+var items = service.All();
+var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
 
-Console.WriteLine($"=== Сховище: {store.GetType().Name} | Sink: {sink.GetType().Name} ===\n");
-
-string id1 = "G-" + Random.Shared.Next(1000, 9999);
-var game1 = service.Add(id1, "RPG", "The Witcher 3", 2015, "CD Projekt Red");
-service.AddReview(game1.Id, 10);
-Console.WriteLine($"Подій отримано: {changes}\n");
-
-// Відписка від події (-=): подія в консоль не йде, але INotificationSink продовжує працювати
-Console.WriteLine("--- Відписуємо OnGameChanged (-=) ---");
-service.Changed -= OnGameChanged;
-service.ArchiveGame(game1.Id);
-Console.WriteLine($"Подій отримано: {changes}\n");
-
-// 3. Демонстрація Action<string> під час імпорту з пропущеними рядками
-Console.WriteLine("--- Імпорт із делегатом Action<string> для пропущених рядків ---");
-var sampleDtos = new List<GameDto>
+switch (command)
 {
-    new("G-101", "RPG", "Baldur's Gate 3", 2023, "Larian Studios"),
-    new("G-102", "Action", "", 1800, null) // невалідні дані (порожня назва / рік)
-};
+    case "report-top":
+        Console.WriteLine("=== Топ-5 найновіших ігор ===");
+        Print(ReportService.TopNewest(items, 5));
+        break;
 
-var imported = GameDomainImporter.ImportValidGames(
-    sampleDtos,
-    skippedReason => Console.WriteLine($"[ПРОПУЩЕНО ПРИ ІМПОРТІ] {skippedReason}")
-);
-Console.WriteLine($"Успішно імпортовано ігор: {imported.Count}");
+    case "report-classic":
+        Console.WriteLine("=== Класичні ігри (до 2015 року) ===");
+        Print(ReportService.ClassicGames(items, 2015));
+        break;
 
-// 4. Сценарій відмови: порушення інваріанту (оцінка 15 поза межами 1..10)
-service.Changed += OnGameChanged; // повертаємо логер, щоб довести відсутність події при помилці
-Console.WriteLine("\n--- Сценарій відмови (оцінка 15) ---");
-try
-{
-    string id2 = "G-" + Random.Shared.Next(1000, 9999);
-    var game2 = service.Add(id2, "Action", "Cyberpunk 2077", 2020, "CD Projekt Red");
-    service.AddReview(game2.Id, 15); // Кине виняток ДО підняття події Reviewed
+    case "report-groups":
+        Console.WriteLine("=== Групування за жанрами ===");
+        foreach (var g in ReportService.ByGenre(items))
+        {
+            Console.WriteLine($" {g.Key,-10} | ігор: {g.Count,2} | середній рік: {g.AverageYear:F1} | найновіша: {g.MaxYear}");
+        }
+        break;
+
+    case "report-sum":
+        Console.WriteLine("=== Загальна статистика каталогу ===");
+        var t = ReportService.Totals(items);
+        Console.WriteLine($" Всього ігор: {t.Items}, найстаріша: {t.MinYear}, середній рік: {t.AverageYear:F2}, найновіша: {t.MaxYear}");
+        break;
+
+    case "demo-deferred":
+        Console.WriteLine("=== Демонстрація відкладеного виконання LINQ ===");
+        var source = service.All().ToList();
+        var query = ReportService.ClassicGamesDeferred(source, 2015); // запит побудовано, але ще НЕ виконано
+
+        Console.WriteLine($"Класичних ігор (< 2015) до змін: {query.Count()}");
+
+        source.Add(Game.Create("G-9999", "RPG", "Gothic II", 2002, "Piranha Bytes"));
+        Console.WriteLine($"Класичних ігор (< 2015) після додавання в джерело: {query.Count()}");
+
+        var snapshot = query.ToList(); // матеріалізація результату в окремий список
+        source.Clear();
+        Console.WriteLine($"У зафіксованому знімку лишилось після очищення джерела: {snapshot.Count}");
+        break;
+
+        case "report-bonus":
+        Console.WriteLine("=== 1. Join (ігри + активність) ===");
+        var joined = ReportService.JoinWithActivities(items, SampleData.CreateActivities());
+        foreach (var j in joined)
+        {
+            Console.WriteLine($" {j.GameId,-8} | {j.Title,-26} | {j.Action,-22} | {j.Hours,3} год");
+        }
+
+        Console.WriteLine("\n=== 2. Власний метод розширення TopBy<T> (2 звіти) ===");
+        Console.WriteLine("Топ-2 жанри за кількістю ігор:");
+        foreach (var g in ReportService.TopGenres(items, 2))
+        {
+            Console.WriteLine($" - {g.Key}: {g.Count} ігор");
+        }
+        Console.WriteLine("Топ-3 ігри з найдовшою назвою:");
+        Print(ReportService.TopLongestTitles(items, 3));
+
+        Console.WriteLine("\n=== 3. Синтаксис запитів (from ... group ... into) ===");
+        foreach (var g in ReportService.ByGenreQuerySyntax(items))
+        {
+            Console.WriteLine($" {g.Key,-10} | ігор: {g.Count,2} | середній рік: {g.AverageYear:F1}");
+        }
+
+        Console.WriteLine("\n=== 4. Stopwatch на 100 000 записів ===");
+        var (streamingMs, withListMs) = ReportService.MeasureToListImpact(100_000);
+        Console.WriteLine($" Без проміжного ToList():  {streamingMs:F4} мс");
+        Console.WriteLine($" Із проміжним ToList():   {withListMs:F4} мс");
+        break;
+
+    default:
+        Console.WriteLine("Доступні команди: report-top | report-classic | report-groups | report-sum | demo-deferred");
+        break;
 }
-catch (Exception ex)
-{
-    Console.WriteLine($"[ПОМИЛКА]: {ex.Message}");
-}
 
-// 5. Делегат Func<Game, bool> для пошуку активних ігор
-Console.WriteLine("\n--- Активні ігри через FindAll(Func<Game, bool>) ---");
-var activeGames = service.FindAll(g => g.Status == GameStatus.Active);
-foreach (var g in activeGames)
+static void Print(IReadOnlyList<GameLine> lines)
 {
-    Console.WriteLine($" - {g.Id} | {g.Title} ({g.Year}) | Статус: {g.Status}");
+    foreach (var l in lines)
+    {
+        Console.WriteLine($" {l.Id,-8} | {l.Title,-26} | {l.Genre,-10} | {l.Year} | {l.Developer}");
+    }
 }

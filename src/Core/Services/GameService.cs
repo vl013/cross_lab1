@@ -9,12 +9,13 @@ public sealed class GameService(IGameStore store, INotificationSink? sink = null
     private readonly IGameStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly INotificationSink? _sink = sink;
 
-    public event EventHandler<GameChangedEventArgs>? Changed;
+    public event EventHandler<GameChangedEventArgs>? Changed; 
+    // Оператор ?. потрібен, щоб програма не впала з NullReferenceException, якщо підписників ще немає
 
     private void OnChanged(Game game, GameChangeKind kind, string details)
     {
         var args = new GameChangedEventArgs(game.Id, game.Title, kind, details);
-        Changed?.Invoke(this, args);
+        Changed?.Invoke(this, args); // викликаємо після збереження гри
         _sink?.Notify($"{args.At:HH:mm:ss} {args.Kind,-8} {args.Id} ({args.Title}) -> {args.Details}");
     }
 

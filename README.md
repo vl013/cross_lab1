@@ -32,3 +32,9 @@ dotnet run --project src/Cli
 - **Видавець (`GameService`):** оголошує `event EventHandler<GameChangedEventArgs>? Changed` та викликає `Changed?.Invoke(...)` виключно після успішної зміни стану сутності. Додано пошук за предикатом `FindAll(Func<Game, bool> predicate)`.
 - **Підписники (`Cli/Program.cs`):** локальний метод `OnGameChanged` (пише у консоль та `logs/app.log`, демонструє `+=` і `-=`) та лямбда-вираз із замиканням для підрахунку подій.
 - **Додатково:** інтерфейс `INotificationSink` (`ConsoleSink` / `FileSink`) через конструктор `GameService` та метод `GameDomainImporter.ImportValidGames` із колбеком `Action<string>` для пропущених рядків.
+
+## Аналітичні звіти на LINQ to Objects (Лабораторна робота 7)
+- **DTO та сервіс звітів (`Core/Reports`):** незмінні записи `GameLine` і `GroupSummary`, а також клас `ReportService` із методами `TopNewest`, `ClassicGames`, `ByGenre`, `Totals` та `ClassicGamesDeferred`.
+- **Початкові дані (`Core/SampleData.cs`):** розширено до 16 відеоігор у 4 жанрах (`RPG`, `Action`, `Strategy`, `Indie`).
+- **Підкоманди CLI (`Cli/Program.cs`):** `report-top`, `report-classic`, `report-groups`, `report-sum`, `demo-deferred`.
+- **Відкладене виконання LINQ:** оператори `Where` та `Select` лише будують опис запиту, але не обробляють колекцію в момент оголошення. Фактичне обчислення відбувається лише під час перебирання результату або виклику завершального оператора (`Count()`, `ToList()`). Саме тому в `demo-deferred` перший виклик `query.Count()` повернув `4`, а після додавання нової гри до `source` повторний виклик `query.Count()` заново пройшов оновлений список і повернув `5`. Після виклику `query.ToList()` результат матеріалізувався в окремий список `snapshot`, тому подальше очищення `source.Clear()` на нього вже не вплинуло.
