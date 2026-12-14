@@ -38,3 +38,31 @@ dotnet run --project src/Cli
 - **Початкові дані (`Core/SampleData.cs`):** розширено до 16 відеоігор у 4 жанрах (`RPG`, `Action`, `Strategy`, `Indie`).
 - **Підкоманди CLI (`Cli/Program.cs`):** `report-top`, `report-classic`, `report-groups`, `report-sum`, `demo-deferred`.
 - **Відкладене виконання LINQ:** оператори `Where` та `Select` лише будують опис запиту, але не обробляють колекцію в момент оголошення. Фактичне обчислення відбувається лише під час перебирання результату або виклику завершального оператора (`Count()`, `ToList()`). Саме тому в `demo-deferred` перший виклик `query.Count()` повернув `4`, а після додавання нової гри до `source` повторний виклик `query.Count()` заново пройшов оновлений список і повернув `5`. Після виклику `query.ToList()` результат матеріалізувався в окремий список `snapshot`, тому подальше очищення `source.Clear()` на нього вже не вплинуло.
+
+
+# CrossApp — Каталог відеоігор (.NET 10)
+
+Кросплатформний застосунок для обліку, аналітики та керування каталогом відеоігор, побудований за принципами чистої архітектури з відокремленням доменного шару (`Core`) від точок входу (`Cli` та `Api`).
+
+---
+
+## Структура проєкту
+
+- **`src/Core`** — доменна модель, інваріанти, сховища, події, імпорт та аналітичні звіти (без залежностей від консолі чи HTTP):
+  - `Domain/` — сутність `Game` (з інкапсуляцією стану та валідацією) і статус `GameStatus`.
+  - `Abstractions/` — інтерфейси `IGameStore` (з асинхронними методами та `CancellationToken`) і `INotificationSink`.
+  - `Storage/` — реалізації сховищ `InMemoryGameStore` (потокобезпечне через `lock`), `FileGameStore`, `CachingGameStore`, фабрика `StoreFactory`.
+  - `Services/` — `GameService` із доменною подією `Changed` (`EventHandler<GameChangedEventArgs>`).
+  - `Reports/` — незмінні DTO (`GameLine`, `GroupSummary`, `GameActivityLine`), сервіс аналітики `ReportService` та власний метод-розширення `TopBy<T>`.
+  - `SampleData.cs` — початковий набір із 16 відеоігор у 4 жанрах (`RPG`, `Action`, `Strategy`, `Indie`).
+- **`src/Cli`** — консольний клієнт для демонстрації подій, підписок і формування звітів.
+- **`src/Api`** — вебсервіс на базі ASP.NET Core Minimal API з валідацією (`ProblemDetails` / RFC 9457) та документацією OpenAPI + Scalar.
+
+---
+
+## Запуск проєкту
+
+### 1. Веб-API (Лабораторна робота №10)
+Сервер зафіксовано на порту **`5080`**:
+```bash
+dotnet run --project src/Api --urls http://localhost:5080

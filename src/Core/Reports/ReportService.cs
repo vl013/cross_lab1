@@ -22,13 +22,13 @@ public static class ReportService
             .Select(g => new GameLine(g.Id, g.Title, g.Genre, g.Year, g.Developer ?? "Невідомо"))
             .ToList();
 
-    // 3) Групування за жанром із підрахунком кількості та агрегатами по роках
+    // HERE) Тут ми групуємо ігри за жанром.
     public static IReadOnlyList<GroupSummary> ByGenre(IEnumerable<Game> source) =>
         source
             .GroupBy(g => g.Genre, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new GroupSummary(
-                g.Key,
-                g.Count(),
+            .Select(g => new GroupSummary( // пакуємо це в готовий звіт GroupSummary
+                g.Key, // це назва самої групи (тобто жанр
+                g.Count(), // скільки ігор потрапило в цю конкретну групу
                 g.Average(x => x.Year),
                 g.Max(x => x.Year)))
             .OrderByDescending(s => s.Count)
@@ -39,7 +39,7 @@ public static class ReportService
     public static (int Items, int MinYear, double AverageYear, int MaxYear) Totals(IEnumerable<Game> source)
     {
         var list = source.ToList();
-        return list.Count == 0
+        return list.Count == 0 // HERE 7 QUESTION
             ? (0, 0, 0d, 0)
             : (list.Count,
                list.Min(g => g.Year),

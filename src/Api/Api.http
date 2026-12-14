@@ -1,0 +1,46 @@
+@host = http://localhost:5080
+
+### 1. Отримати список усіх ігор
+GET {{host}}/api/games
+
+### 2. Створити нову гру (очікуємо 201 Created)
+POST {{host}}/api/games
+Content-Type: application/json
+
+{
+  "genre": "RPG",
+  "title": "Gothic II",
+  "year": 2002,
+  "developer": "Piranha Bytes"
+}
+
+### 3. Перевірка валідації (очікуємо 400 Bad Request з помилками по полях)
+POST {{host}}/api/games
+Content-Type: application/json
+
+{
+  "genre": "",
+  "title": "",
+  "year": 1800,
+  "developer": "Test"
+}
+
+### 4. Отримати гру за ID (підставте id зі створеної гри вище)
+GET {{host}}/api/games/G-1001
+
+### 5. Оновити гру (PUT)
+PUT {{host}}/api/games/G-1001
+Content-Type: application/json
+
+{
+  "genre": "RPG",
+  "title": "The Witcher 3: Complete Edition",
+  "year": 2015,
+  "developer": "CD Projekt Red"
+}
+
+### 6. Видалити гру (DELETE -> 204 No Content)
+DELETE {{host}}/api/games/G-1001
+
+### 7. Перевірити після видалення (очікуємо 404 Not Found)
+GET {{host}}/api/games/G-1001

@@ -23,11 +23,12 @@ if (service.All().Count == 0)
 var items = service.All();
 var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
 
-switch (command)
+switch (command) // report-groups показує статистику по кожному жанру,
+                 //  а report-sum — загальні підсумки по всіх 16 іграх каталогу
 {
     case "report-top":
         Console.WriteLine("=== Топ-5 найновіших ігор ===");
-        Print(ReportService.TopNewest(items, 5));
+        Print(ReportService.TopNewest(items, 5)); // Here тому ігри одного року завжди впорядковані за ID
         break;
 
     case "report-classic":

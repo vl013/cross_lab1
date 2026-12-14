@@ -1,5 +1,6 @@
 using Core.Domain;
 using Core.Reports;
+
 namespace Core;
 
 public static class SampleData

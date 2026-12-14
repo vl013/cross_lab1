@@ -1,4 +1,5 @@
 using Core.Dto;
+using Core.Exceptions;
 
 namespace Core.Domain;
 
@@ -52,7 +53,7 @@ public sealed class Game
     public void AddReview(int score)
     {
         if (Status == GameStatus.Archived)
-            throw new InvalidOperationException($"Не можна додати відгук: гру {Id} ({Title}) перенесено в архів.");
+            throw new DomainException($"Не можна додати відгук: гру {Id} ({Title}) перенесено в архів.");
         
         if (score < 1 || score > 10)
             throw new ArgumentOutOfRangeException(nameof(score), score, "Оцінка має бути від 1 до 10");
@@ -65,12 +66,12 @@ public sealed class Game
     public void Archive()
     {
         if (Status == GameStatus.Archived)
-            throw new InvalidOperationException($"Гра {Id} вже знаходиться в архіві.");
+            throw new DomainException($"Гра {Id} вже знаходиться в архіві.");
         
         Status = Status switch
         {
             GameStatus.Active => GameStatus.Archived,
-            _ => throw new InvalidOperationException("Недопустимий перехід стану")
+            _ => throw new DomainException("Недопустимий перехід стану")
         };
     }
 
